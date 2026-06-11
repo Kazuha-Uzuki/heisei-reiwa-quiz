@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>平成？令和？クイズ</title>
+<!--
+  VRChat Canvas 利用メモ
+  推奨解像度: 1280x720 / 外部通信なし・完全オフライン動作
+  UdonSharp の VRCUrlInputField or VRC_Panorama に URL を指定
+-->
+<style>
+  :root{--bg:#0d0d12;--surface:#16161e;--surface2:#1e1e2a;--border:rgba(255,255,255,0.07);--accent-h:#7c6aff;--accent-r:#00c9a7;--text:#f0f0f5;--muted:#7a7a99;--radius:14px;--font:'Segoe UI','Hiragino Sans','Yu Gothic UI',sans-serif;}
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{width:100%;background:var(--bg);color:var(--text);font-family:var(--font);}
+  body{display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:28px 20px 48px;}
+  .header{text-align:center;margin-bottom:20px;}
+  .header h1{font-size:clamp(18px,3vw,26px);font-weight:700;letter-spacing:.04em;background:linear-gradient(90deg,var(--accent-h),var(--accent-r));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+  .header p{font-size:13px;color:var(--muted);margin-top:4px;}
+  .meta-row{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;justify-content:center;}
+  .chip{font-size:12px;padding:4px 12px;border-radius:999px;background:var(--surface2);color:var(--muted);border:.5px solid var(--border);}
+  .chip.score{color:var(--text);font-weight:600;}
+  .genre-select{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:18px;}
+  .genre-tag{padding:5px 14px;border-radius:999px;font-size:12px;border:.5px solid var(--border);background:var(--surface2);color:var(--muted);cursor:pointer;transition:all .12s;user-select:none;}
+  .genre-tag.on{border-color:var(--accent-h);background:rgba(124,106,255,.15);color:#b8aaff;}
+  .card{width:100%;max-width:640px;background:var(--surface);border:.5px solid var(--border);border-radius:var(--radius);padding:28px 30px;}
+  .genre-badge{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.08em;padding:3px 10px;border-radius:999px;margin-bottom:14px;background:rgba(124,106,255,.15);color:var(--accent-h);border:.5px solid rgba(124,106,255,.3);}
+  .q-text{font-size:clamp(15px,2.2vw,20px);font-weight:600;line-height:1.65;margin-bottom:26px;min-height:56px;}
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;}
+  .choice-btn{padding:18px 12px;border-radius:var(--radius);border:1.5px solid var(--border);background:var(--surface2);color:var(--text);font-family:var(--font);font-size:clamp(20px,4vw,28px);font-weight:700;cursor:pointer;transition:all .15s;letter-spacing:.06em;}
+  .choice-btn.heisei{border-color:var(--accent-h);background:rgba(124,106,255,.12);color:#b8aaff;}
+  .choice-btn.reiwa{border-color:var(--accent-r);background:rgba(0,201,167,.1);color:#5fffdf;}
+  .choice-btn:hover:not(:disabled){opacity:.85;transform:translateY(-1px);}
+  .choice-btn.correct{background:rgba(0,201,167,.28)!important;border-color:var(--accent-r)!important;color:#5fffdf!important;}
+  .choice-btn.wrong{background:rgba(255,80,80,.2)!important;border-color:#ff5050!important;color:#ff9999!important;}
+  .choice-btn.reveal{background:rgba(0,201,167,.1)!important;border-color:rgba(0,201,167,.4)!important;opacity:.7;}
+  .choice-btn:disabled{cursor:default;transform:none;}
+  .explain-box{display:none;padding:14px 16px;border-radius:10px;background:var(--surface2);border-left:3px solid var(--accent-r);font-size:13px;line-height:1.75;color:#c0c0d8;margin-bottom:18px;}
+  .explain-box.show{display:block;}
+  .explain-year{font-weight:700;color:var(--text);font-size:14px;margin-bottom:6px;}
+  .origin-label{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--accent-r);margin-top:8px;margin-bottom:2px;}
+  .bottom-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+  .diff-badge{font-size:11px;padding:3px 10px;border-radius:999px;background:var(--surface2);color:var(--muted);border:.5px solid var(--border);}
+  .diff-badge.easy{color:#5fffdf;border-color:rgba(0,201,167,.4);}
+  .diff-badge.normal{color:#ffdd80;border-color:rgba(255,200,80,.4);}
+  .diff-badge.hard{color:#ff9999;border-color:rgba(255,80,80,.4);}
+  .next-btn{display:none;padding:10px 24px;border-radius:999px;border:1.5px solid var(--accent-h);background:rgba(124,106,255,.15);color:#b8aaff;font-family:var(--font);font-size:14px;font-weight:600;cursor:pointer;transition:all .15s;}
+  .next-btn:hover{background:rgba(124,106,255,.28);}
+  .next-btn.show{display:inline-block;}
+  .progress-bar{width:100%;max-width:640px;height:3px;background:var(--surface2);border-radius:999px;margin-bottom:18px;overflow:hidden;}
+  .progress-fill{height:100%;background:linear-gradient(90deg,var(--accent-h),var(--accent-r));border-radius:999px;transition:width .4s ease;}
+  .finish-screen{display:none;text-align:center;padding:40px 20px;}
+  .finish-screen.show{display:block;}
+  .finish-big{font-size:36px;font-weight:700;margin-bottom:8px;}
+  .finish-sub{font-size:15px;color:var(--muted);margin-bottom:24px;}
+  .reset-btn{padding:12px 32px;border-radius:999px;border:1.5px solid var(--accent-h);background:rgba(124,106,255,.2);color:#b8aaff;font-family:var(--font);font-size:15px;font-weight:600;cursor:pointer;}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>平成？令和？クイズ</h1>
+  <p>ネットミーム・ネット雑学・SNSカルチャー</p>
+</div>
+<div class="meta-row">
+  <span class="chip score" id="score-chip">✓ 0 / 0 問</span>
+  <span class="chip" id="remain-chip">残り ?? 問</span>
+</div>
+<div class="genre-select">
+  <span class="genre-tag on" data-g="all" onclick="selectGenre(this)">すべて</span>
+  <span class="genre-tag" data-g="ネットミーム" onclick="selectGenre(this)">ネットミーム</span>
+  <span class="genre-tag" data-g="ネット雑学" onclick="selectGenre(this)">ネット雑学</span>
+  <span class="genre-tag" data-g="SNS・カルチャー" onclick="selectGenre(this)">SNS・カルチャー</span>
+</div>
+<div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
+<div class="card" id="quiz-card">
+  <div class="genre-badge" id="q-genre"></div>
+  <p class="q-text" id="q-text"></p>
+  <div class="choices">
+    <button class="choice-btn heisei" id="btn-h" onclick="answer('平成')">平成</button>
+    <button class="choice-btn reiwa"  id="btn-r" onclick="answer('令和')">令和</button>
+  </div>
+  <div class="explain-box" id="explain-box">
+    <div class="explain-year" id="explain-year"></div>
+    <div id="explain-text"></div>
+    <div class="origin-label">起源・背景</div>
+    <div id="explain-origin"></div>
+  </div>
+  <div class="bottom-row">
+    <span class="diff-badge" id="diff-badge"></span>
+    <button class="next-btn" id="next-btn" onclick="nextQ()">次の問題 →</button>
+  </div>
+</div>
+<div class="finish-screen" id="finish-screen">
+  <div class="finish-big" id="finish-score"></div>
+  <div class="finish-sub" id="finish-msg"></div>
+  <button class="reset-btn" onclick="resetQuiz()">もう一度挑戦する</button>
+</div>
+<script>
+const ALL_Q=[
+// ===== ネットミーム =====
+{genre:"ネットミーム",difficulty:"簡単",q:"「草」が爆笑を意味するスラングとして定着したのは？",answer:"平成",explain:"「wwwww」が草に見えることから誕生。ニコニコ動画・Twitterで急速に広まった。",origin:"2ちゃんねるの「www」文化が元祖。草が生えるほど笑えるという意味から派生した。"},
+{genre:"ネットミーム",difficulty:"簡単",q:"「エモい」が若者の流行語になったのは？",answer:"平成",explain:"英語の「emotional」が語源。「懐かしい」「情緒がある」という独自ニュアンスで定着した。",origin:"もともとは音楽ジャンルの「エモ」から。SNS世代が感情の言語化に使い始めた。"},
+{genre:"ネットミーム",difficulty:"簡単",q:"「それな」が同意の定番フレーズになったのは？",answer:"平成",explain:"「それはそうだな」を縮めた同意フレーズ。LINE・Twitterで使用が急増した。",origin:"関西弁の「それな」が元という説もあり。短い肯定表現としてSNS世代に定着した。"},
+{genre:"ネットミーム",difficulty:"簡単",q:"「推し活」が辞書に載るほど一般語になったのは？",answer:"令和",explain:"アイドル・アニメ・2.5次元文化から生まれた「推し」が全世代に拡大した。",origin:"AKB48ファン文化の「推しメン」が語源。令和になって一般語として辞書入りした。"},
+{genre:"ネットミーム",difficulty:"簡単",q:"「ぴえん」「ぱおん」がSNSで大流行したのは？",answer:"令和",explain:"泣き顔絵文字の感情を言葉にしたもの。コギャル文化の復権とともに拡散した。",origin:"絵文字から生まれた擬音語という珍しい進化の形。「ぱおん」はさらに大泣きを意味した。"},
+{genre:"ネットミーム",difficulty:"簡単",q:"「タピる」が動詞として若者に使われ始めたのは？",answer:"令和",explain:"タピオカブームの象徴的表現。第3次タピオカブームを代表するワード。",origin:"「タピオカする」を縮めた造語。飲食行動を動詞化する若者言葉の特徴を示している。"},
+{genre:"ネットミーム",difficulty:"簡単",q:"「インスタ映え」が流行語大賞を受賞したのは？",answer:"平成",explain:"Instagram上で見栄えのする写真を指す。食べ物・旅行・カフェ文化と結びつき社会現象に。",origin:"SNSへの投稿を意識した消費行動・演出の総称として定着した。フォトジェニックの日本語版。"},
+{genre:"ネットミーム",difficulty:"簡単",q:"「バズる」がSNS急拡散を意味する動詞になったのは？",answer:"平成",explain:"英語のbuzzが語源。Twitterの普及とともに「バズった」という表現が一般化した。",origin:"もともとマーケティング用語だったbuzz（口コミ）がSNS時代に動詞として日本語化した。"},
+{genre:"ネットミーム",difficulty:"普通",q:"「陰キャ」「陽キャ」が日常語として広まったのは？",answer:"平成",explain:"陰気キャラ・陽気キャラの略。ニコニコ動画・2ちゃんねる文化から発生し学校でも使われるように。",origin:"もともとはネットゲーム用語で使われていた「キャラ分類」が日常語に転用された。"},
+{genre:"ネットミーム",difficulty:"普通",q:"「既読スルー」がコミュニケーションの悩みワードになったのは？",answer:"平成",explain:"LINEの既読機能のリリースとともに生まれた言葉。人間関係の悩みの種として社会問題化した。",origin:"既読＝読んだことが相手に伝わる機能は世界的にも珍しく、日本独自のコミュニケーション文化を生んだ。"},
+{genre:"ネットミーム",difficulty:"普通",q:"「マジ卍」が女子高生発スラングとして全国に広まったのは？",answer:"平成",explain:"卍は仏教の吉祥紋だが「ヤバい」「最高」を意味するギャル語として一時大流行した。",origin:"若者が記号を感嘆符的に使い始めたもの。新語・流行語にもランクインした。"},
+{genre:"ネットミーム",difficulty:"普通",q:"「ワンチャン」が「可能性あり」を意味するスラングになったのは？",answer:"平成",explain:"競馬用語「ワンチャンス」が語源という説が有力。若者言葉からSNS経由で一般化した。",origin:"ギャンブル・ゲーム用語が若者言葉化した例。「一発逆転の可能性」のニュアンスを持つ。"},
+{genre:"ネットミーム",difficulty:"普通",q:"「○○構文」という模倣遊びがSNSで流行したのは？",answer:"令和",explain:"「それはそうと構文」「村人A構文」など。TikTok・Twitterで特定の話し方をコピーする文化が爆発した。",origin:"ネット民が特定のキャラやセリフを型として遊ぶ文化。令和ならではのリミックス文化の象徴。"},
+{genre:"ネットミーム",difficulty:"普通",q:"「○秒で論破」がひろゆき発ミームとして広まったのは？",answer:"令和",explain:"ひろゆき（西村博之）の議論スタイルをTikTokでパロディ化したことが火付け役。",origin:"討論番組でのひろゆきの言動がSNSでクリップされ「論破」文化として若者に広まった。"},
+{genre:"ネットミーム",difficulty:"普通",q:"「沼にはまる」がオタクの深い没入を表す言葉になったのは？",answer:"平成",explain:"ネットの二次元・アイドルオタク文化から広まった表現。「沼」は抜け出せない深みのメタファー。",origin:"「底なし沼」のイメージから。特定のコンテンツ・キャラ・人物への強い没入感を表す。"},
+{genre:"ネットミーム",difficulty:"普通",q:"「尊い」「解釈一致」がオタク語として一般化したのは？",answer:"平成",explain:"元々は宗教的な意味を持つ「尊い」がオタク文化で転用され、推しへの強い感情表現として定着した。",origin:"同人・腐女子文化発祥とも言われる語彙がTwitterを通じて一般化した。"},
+{genre:"ネットミーム",difficulty:"普通",q:"「エアプ」が実態なしに語る人への批判スラングになったのは？",answer:"平成",explain:"「エアプレイ（air play）」の略。主にゲーム・アニメの文脈でやっていないのに語る人への批判に使われた。",origin:"ゲームコミュニティで生まれた言葉。「エアプ乙」という形で相手をdisる場面で多用された。"},
+{genre:"ネットミーム",difficulty:"普通",q:"「ガバガバ」が設定の穴だらけを指すネット用語になったのは？",answer:"平成",explain:"主にアニメ・ゲームの設定の矛盾や粗さを指摘するときに使われた。「ガバい」とも変化した。",origin:"語源は曖昧だが2ちゃんねる・ニコニコ動画での実況文化の中で生まれた表現とされる。"},
+{genre:"ネットミーム",difficulty:"普通",q:"「地雷系」がファッションジャンルとして確立したのは？",answer:"令和",explain:"黒・白・ピンクを基調とした病みかわいい系ファッション。TikTok・Instagramで拡散した。",origin:"地雷（踏んだら爆発する）という意味と、メンヘラ要素を融合させた独自ジャンルとして定着。"},
+{genre:"ネットミーム",difficulty:"普通",q:"「秒で」が速さの誇張表現として若者語に定着したのは？",answer:"令和",explain:"「秒で論破」「秒でわかる」など、速さの誇張表現として若者言葉に浸透した。",origin:"SNS上での情報処理の速さを表す文脈から派生。TikTok世代のタイムパフォーマンス意識とも結びついた。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"「バブみ」「おぎゃる」がTwitterで爆発的に広まったのは？",answer:"平成",explain:"成人男性が庇護欲をくすぐるキャラに赤ちゃんのように甘えたがる概念として生まれた。",origin:"AKB48などのアイドル文化・萌え文化と混ざりながら独自の語彙として発展した。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"「ニキ」「ニキたち」がネット上の仲間を指す呼称になったのは？",answer:"平成",explain:"2ちゃんねる・ニコニコ動画の「兄貴」文化が変化したもの。特定のゲーム・アニメコミュニティから一般化した。",origin:"格闘ゲームコミュニティでの敬称「兄貴」が略されたとされる。独特のネット内輪語が拡散した例。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"「量産型」が特定ファッション・行動パターンを指す言葉になったのは？",answer:"平成",explain:"同じようなコーデ・スマホケース・カフェ選びをする女性を指す言葉としてネットで広まった。",origin:"工場で大量生産されるイメージから。SNS上の「みんな同じ」現象への皮肉として使われるようになった。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"「厄介」がライブでの問題行動ファンを指すオタク用語になったのは？",answer:"平成",explain:"ライブ・コンサートでのマナー違反者を指すアイドルオタク用語として広まった。",origin:"元々は一般語だが、ドルオタ・地下アイドルシーンの文脈で特定の意味を持つ専門用語として定着した。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"「ブロント語」がネット上の古典コピペネタになったのは？",answer:"平成",explain:"オンラインゲーム「FFXI」のプレイヤーが書いた独特の文体がコピペとして広まった。",origin:"語尾の独特な崩し・誤字脱字・独自フレーズが揃った「ブロント語」は平成ネット文化の古典的ミーム。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"「モナー」「ギコ猫」などAA文化が2ちゃんねるで花開いたのは？",answer:"平成",explain:"テキストで描かれたキャラクターがスレッドの雰囲気を作る文化。モナーは2ch公式マスコット的存在に。",origin:"半角文字を組み合わせて絵を作るアスキーアート文化は海外由来だが、日本の全角文字と組み合わさり独自発展した。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"「ぬるぽ」「ガッ」の掛け合いが2chの定番ネタになったのは？",answer:"平成",explain:"「ぬるぽ」はJavaのNullPointerExceptionの略語。「ガッ」でツッコむという様式が2chで生まれた。",origin:"プログラミング用語がネットスラングに転用された例。IT系ネット民のユーモアセンスから生まれた。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"「半年ROMれ」が新参者への洗礼フレーズになったのは？",answer:"平成",explain:"ROM＝Read Only Member。半年間空気を読めというネット文化の礼儀作法として使われた。",origin:"2ちゃんねる・各種掲示板の「古参優位」を象徴する言葉。現在は死語に近いが平成ネットの象徴的表現。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"「VIPPERー」が2ch住人の誇り高い自称になったのは？",answer:"平成",explain:"2ちゃんねる「ニュース速報(VIP)」板の住人を「VIPPER」と呼ぶ文化が生まれた。",origin:"VIPはもともとVery Important Personだが、板名から転じて独自コミュニティの帰属意識を示す言葉になった。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"「吉野家コピペ」「電車男」が2ch発の国民的コンテンツになったのは？",answer:"平成",explain:"「吉野家コピペ」は名作コピペ。「電車男」は書籍・映画化もされた大ヒット作となった。",origin:"匿名掲示板発のテキストコンテンツが書籍・映像化される現象は平成ネット文化の大きな特徴のひとつ。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"「MAD動画」がアニメ二次創作の定番ジャンルとして定着したのは？",answer:"平成",explain:"既存の映像・音声を独自に組み合わせた動画をMADと呼ぶ文化は日本独自のもの。語源は「MADテープ」。",origin:"カセットテープの編集から始まり、VHS→PCデジタル→ニコニコ動画へと進化した日本の二次創作文化の系譜。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"「にじさんじ甲子園」などVTuberコラボ大会がひとつのメディアになったのは？",answer:"令和",explain:"複数VTuberが同一ゲームで競い合うコラボ企画が定期的に開催され、リアルスポーツ観戦に近い熱狂を生んだ。",origin:"VTuberコンテンツの成熟を示す現象。ドラフト・順位・実況解説など競技スポーツの語彙でVTuberが語られるようになった。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"「切り抜き師」が配信文化の新しい役割として定着したのは？",answer:"令和",explain:"VTuber・ストリーマーの長時間配信から面白い部分だけを切り出して投稿する「切り抜き師」が現れた。",origin:"タイムパフォーマンス重視の視聴スタイルと配信文化が融合した令和特有のエコシステム。収益化する切り抜き師も登場した。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"「Apex廃人」など特定ゲームへの没頭がアイデンティティになったのは？",answer:"令和",explain:"特定のタイトルを極め続けるプレイヤーが「○○廃人」として自称・他称される文化がSNSで広まった。",origin:"eスポーツの台頭とストリーマー文化の融合で、ゲームタイトルへの帰属意識が強まった令和の現象。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"AI生成画像の不自然さを「AI臭がする」と感覚的に判別する言葉が広まったのは？",answer:"令和",explain:"Stable Diffusion・Midjourneyなど画像生成AIの普及とともに生まれた新概念。手の指がおかしいなどが典型。",origin:"AI生成特有のアーティファクトを嗅ぎ取る感覚として令和ならではのリテラシー語が誕生した。"},
+{genre:"ネットミーム",difficulty:"難しい",q:"「インターネット老人会」が昔のネット文化を懐かしむSNS文化として広まったのは？",answer:"令和",explain:"Flash終了・2ch変化・ガラケー消滅などを経て「昔のネット」を懐かしむコンテンツが人気になった。",origin:"TikTok・ショート動画世代が多数派になったことで、掲示板・テキストサイト世代が「老人」としてノスタルジーを共有する文化が生まれた。"},
+
+// ===== ネット雑学 =====
+{genre:"ネット雑学",difficulty:"簡単",q:"LINEが日本でサービス開始したのは？",answer:"平成",explain:"東日本大震災後の通信インフラ問題を背景にリリース。1年で数千万ユーザーに達した。",origin:"既読機能・スタンプ文化など日本独自の発展を遂げた。現在も国内SNSシェア断トツのアプリ。"},
+{genre:"ネット雑学",difficulty:"簡単",q:"キズナアイがVTuberの先駆けとしてYouTubeに登場したのは？",answer:"平成",explain:"バーチャルのアバターでYouTubeに動画を投稿する新ジャンルが誕生した。",origin:"日本発のコンテンツ形式として世界に拡大。にじさんじ・ホロライブなど大手事務所も平成末に創業。"},
+{genre:"ネット雑学",difficulty:"簡単",q:"ChatGPTが公開されAI社会現象が起きたのは？",answer:"令和",explain:"OpenAIが公開後、1週間で100万ユーザーを突破し過去最速の普及速度を記録した。",origin:"GPT-4搭載の後継モデルも相次いで登場。AI活用が業務・教育・創作を変革する令和の重大イベント。"},
+{genre:"ネット雑学",difficulty:"簡単",q:"ニコニコ動画が正式サービスを開始したのは？",answer:"平成",explain:"「弾幕」「草」「ワロタ」などのネット語が生まれた場所。動画上にコメントが流れる独自文化を生み出した。",origin:"ドワンゴが運営。コメントが動画上に流れるUIは世界的にも珍しく日本の独自文化となった。"},
+{genre:"ネット雑学",difficulty:"簡単",q:"初音ミクが発売されボカロ文化が誕生したのは？",answer:"平成",explain:"ヤマハのVocaloid技術を使いクリプトン・フューチャー・メディアが発売。同人音楽文化が変わった。",origin:"ニコニコ動画と相性がよく多くのヒット曲が生まれた。現在も世界的に人気を誇る。"},
+{genre:"ネット雑学",difficulty:"簡単",q:"TikTokが日本の若者に爆発的に普及したのは？",answer:"平成",explain:"日本でのサービス開始後、中高生を中心に爆発的に普及し、その後全世代に広まった。",origin:"中国のByteDance社が開発。短尺動画フォーマットはその後YouTubeショーツ・Instagramリールにも影響した。"},
+{genre:"ネット雑学",difficulty:"簡単",q:"ガラケー（フィーチャーフォン）の3G回線が完全終了したのは？",answer:"令和",explain:"NTTドコモが3G FOMAを完全終了。ガラケー文化が公式に幕を閉じた。",origin:"日本独自の高機能携帯「ガラパゴスケータイ」はスマホ登場後も一定数残ったが、回線終了で完全引退した。"},
+{genre:"ネット雑学",difficulty:"簡単",q:"Youtuberが小中学生の「なりたい職業」ランキングに入り始めたのは？",answer:"平成",explain:"ヒカキン・はじめしゃちょーなど人気YouTuberが台頭し、子供たちの憧れの職業に。",origin:"日本のYouTube文化は独自の発展を遂げ、芸人・芸能人も参入する一大エンタメ産業となった。"},
+{genre:"ネット雑学",difficulty:"普通",q:"NFTブームが到来しデジタルアートが高額で売買されたのは？",answer:"令和",explain:"世界的なNFTブームが到来。著名アーティストも参入し話題になった。",origin:"ブロックチェーン技術を使ったデジタル所有権の概念。その後バブルが弾けるも新たな創作モデルとして残る。"},
+{genre:"ネット雑学",difficulty:"普通",q:"「まとめサイト」が全盛期を迎え掲示板スレを再構成したサイトが乱立したのは？",answer:"平成",explain:"アフィリエイト収益目的のまとめブログが急増。一部は月数百万円の収益を上げた。",origin:"2ちゃんねるの書き込みを無断転載して収益化するモデルが問題化し規制が進んだ。"},
+{genre:"ネット雑学",difficulty:"普通",q:"「メタバース」がVRChat・clusterなどの仮想空間サービスとともに注目されたのは？",answer:"令和",explain:"Facebookが社名をMetaに変更したことで「メタバース」が一般語に。VRChatなどの既存サービスにも注目が集まった。",origin:"ニール・スティーヴンスンのSF小説「スノウ・クラッシュ」が語源。VR技術の成熟で現実味を帯びた。"},
+{genre:"ネット雑学",difficulty:"普通",q:"「ゆっくり解説」動画がニコニコ・YouTubeで爆発的に広まったのは？",answer:"平成",explain:"VOICEROID・AquesTalkの「ゆっくり」音声を使った解説動画文化。東方Projectキャラが起源。",origin:"東方Projectの霊夢・魔理沙のAAと合成音声を組み合わせたフォーマットが定番化した。"},
+{genre:"ネット雑学",difficulty:"普通",q:"「PayPay」などQR決済が乱立しキャッシュレス化が一気に進んだのは？",answer:"令和",explain:"PayPayは大規模なキャンペーンで普及。続々と類似サービスが登場しキャッシュレス比率が急上昇した。",origin:"中国のAlipay・WeChat Payを手本にした日本版QR決済。政府のキャッシュレス推進策も後押しした。"},
+{genre:"ネット雑学",difficulty:"普通",q:"スマホのガチャ課金が問題化し「コンプガチャ規制」が起きたのは？",answer:"平成",explain:"コンプガチャが社会問題化し景品表示法違反として規制された。ソーシャルゲームが急成長した時期。",origin:"ガチャはカプセルトイのガチャガチャが語源。不確率な課金システムとして議論を呼び続けた。"},
+{genre:"ネット雑学",difficulty:"普通",q:"「ファスト映画」で逮捕者が出たのは？",answer:"令和",explain:"著作権を侵害した映画のまとめ動画が多数投稿され、摘発が相次いだ。",origin:"コロナ禍で動画コンテンツ需要が増えた中で拡大。「倍速視聴文化」とも関連して議論を呼んだ。"},
+{genre:"ネット雑学",difficulty:"普通",q:"Zoom飲み会・リモートワークが一気に普及したのは？",answer:"令和",explain:"緊急事態宣言でZoomが一般名詞化。テレワーク導入企業が一気に増加した。",origin:"Zoomは米企業。コロナ前から存在したが感染対策需要で世界的に爆発的普及を遂げた。"},
+{genre:"ネット雑学",difficulty:"普通",q:"「電子書籍」サービスが乱立し漫画・小説のデジタル移行が本格化したのは？",answer:"平成",explain:"Kindle日本版の開始、LINEマンガ・ピッコマなどのサービス開始が重なり電子書籍市場が急拡大した。",origin:"スマホ登場以前から電子書籍自体は存在したが、スマホの普及で読者層が大幅に広がった。"},
+{genre:"ネット雑学",difficulty:"普通",q:"「生成AIグラビア」が登場し著作権・倫理議論が起きたのは？",answer:"令和",explain:"Stable Diffusionなどの高精度な画像生成AIにより、人物の実在感のある画像が誰でも作れるようになった。",origin:"著作権・肖像権・倫理的問題を含む新しい課題として令和の生成AI時代を象徴するトピックになった。"},
+{genre:"ネット雑学",difficulty:"難しい",q:"Winnyの開発者・金子勇氏が著作権法違反幇助で逮捕されたのは？",answer:"平成",explain:"金子勇氏が開発したWinnyは爆発的に普及したが、違法ファイル共有への利用が問題化し開発者が逮捕された。",origin:"技術開発者の法的責任を問う先例として注目された事件。最高裁で無罪が確定したが議論は現在も続く。"},
+{genre:"ネット雑学",difficulty:"難しい",q:"「テキストサイト」全盛期に侍魂などの個人サイト文化が栄えたのは？",answer:"平成",explain:"ブログ以前のHTMLで書かれた個人サイトの文体芸・コラム文化。「侍魂」「ろじぱら」などが有名。",origin:"SNSもブログもない時代の個人表現の場。管理人の「文体」が個性として評価されるテキスト中心の文化だった。"},
+{genre:"ネット雑学",difficulty:"難しい",q:"Flashアニメ黄金期に「もんのすごい大冒険」などの個人制作作品が話題になったのは？",answer:"平成",explain:"Adobe Flashを使ったブラウザアニメが全盛期を迎えた。個人制作の傑作が多数生まれた。",origin:"「もんのすごい大冒険」「ねこ鍋」「強くなりたい」など名作が多数。Flash廃止で見られなくなった作品も。"},
+{genre:"ネット雑学",difficulty:"難しい",q:"Adobe Flashのサポートが終了しブラウザFlash文化が完全消滅したのは？",answer:"令和",explain:"Adobe FlashのサポートがAdobeにより終了。各プラットフォームでのFlashコンテンツが一斉に見られなくなった。",origin:"「インターネット老人会」という言葉が広まったきっかけのひとつ。平成のFlash文化保存運動もネット上で起きた。"},
+{genre:"ネット雑学",difficulty:"難しい",q:"東方Projectの同人ゲームがニコニコ動画と相まって二次創作エコシステムを作ったのは？",answer:"平成",explain:"上海アリス幻樂団が制作する同人シューティングゲームシリーズ。ニコニコ動画の台頭と相まって文化が爆発した。",origin:"同人・二次創作への寛容な姿勢が多数のクリエイターを生み、初音ミクと並ぶ平成ネット文化の二大柱となった。"},
+{genre:"ネット雑学",difficulty:"難しい",q:"ライブドア（堀江貴文）がニッポン放送買収騒動を起こし逮捕されたのは？",answer:"平成",explain:"堀江貴文がライブドアを急成長させ、ニッポン放送買収騒動・フジテレビとの攻防で社会を賑わせた後、証券取引法違反で逮捕された。",origin:"ライブドアショック（株価大暴落）は平成の経済事件として記録されている。"},
+{genre:"ネット雑学",difficulty:"難しい",q:"2ちゃんねるの管理権が争われ「5ちゃんねる」として事実上リブランドされたのは？",answer:"平成",explain:"西村博之（ひろゆき）と後継運営者の間でドメイン・管理権を巡る法的争いが起き、5ch.netへの移行が起きた。",origin:"日本最大の匿名掲示板の運営権を巡るドラマは平成ネット史の大事件。現在も5ch・2chとして並存している。"},
+{genre:"ネット雑学",difficulty:"難しい",q:"「ネ申Excel（神Excel）」という日本の悪習が本格的に問題視されたのは？",answer:"平成",explain:"セルを細かく結合して印刷物レイアウトを作る「神Excel」がIT業界で議論の的になった。",origin:"日本の行政・企業のDX推進を阻む旧来慣行として批判され、電子帳簿保存法改正でも話題になった。"},
+{genre:"ネット雑学",difficulty:"難しい",q:"「RTA（リアルタイムアタック）」がニコニコ動画で人気コンテンツになったのは？",answer:"平成",explain:"バグ技・裏技を駆使して最速クリアを目指すRTA動画がニコニコ動画で注目を集めた。",origin:"RTA文化はその後RTAinJapanなどの大型イベントを生み、令和には年越し配信イベントとして定着した。"},
+{genre:"ネット雑学",difficulty:"難しい",q:"「廃人」がMMORPGに没頭しすぎる人を指すネット用語になったのは？",answer:"平成",explain:"MMORPGの長時間プレイヤーを「廃人」と呼ぶ文化がネトゲコミュニティで生まれた。",origin:"生活を顧みずゲームに全てを捧げる様子を廃人（廃墟の人）に例えた表現。現在も広く使われている。"},
+{genre:"ネット雑学",difficulty:"難しい",q:"「RMT（リアルマネートレード）」がゲーム業界の問題として浮上したのは？",answer:"平成",explain:"MMORPGのレアアイテムや高レベルアカウントをリアルマネーで売買する行為が横行しゲーム会社が規制に乗り出した。",origin:"RMT業者の出現でゲームバランスが崩れる問題が発生。現在はNFTゲームと絡んで再び議論になっている。"},
+{genre:"ネット雑学",difficulty:"難しい",q:"「ステマ規制」が景品表示法改正によって強化されたのは？",answer:"令和",explain:"景品表示法改正によりステマが規制対象になった。インフルエンサーのPR未表示投稿も問題化した。",origin:"ペニーオークション事件など平成のステマ問題を経て、令和に法規制が整備された経緯がある。"},
+{genre:"ネット雑学",difficulty:"難しい",q:"「GitHub Copilot」などAIコーディング支援が登場しプログラマーの仕事が変わり始めたのは？",answer:"令和",explain:"コードを書くとAIが次の行を提案するGitHub Copilotが登場。「AIとペアプロ」の時代が来たと話題になった。",origin:"ChatGPTと並ぶ生成AI革命の波。「プログラマー不要論」も語られたが実際は補助ツールとして普及している。"},
+{genre:"ネット雑学",difficulty:"難しい",q:"「フィッシング詐欺・スミッシング」の被害が急増し社会問題になったのは？",answer:"令和",explain:"スミッシング（SMS詐欺）が特に増加。銀行・宅配業者を装ったメッセージが大量に届くようになった。",origin:"コロナ禍でネット通販利用が増えたことで宅配を装ったフィッシングが急増。被害総額が急拡大した。"},
+{genre:"ネット雑学",difficulty:"難しい",q:"「VTuberの卒業・引退」をファンが悼む独自の文化が定着したのは？",answer:"令和",explain:"「卒業」というVTuber文化独自の言い回しで活動終了が伝えられ、膨大な追悼コメントや動画が生まれる文化が定着した。",origin:"実在の人物でもなく、完全なキャラクターでもない存在が「消える」ことへの独特の哀悼様式が令和に確立した。"},
+
+// ===== SNS・カルチャー =====
+{genre:"SNS・カルチャー",difficulty:"簡単",q:"Instagramに「ストーリーズ」機能が追加されたのは？",answer:"平成",explain:"追加後すぐに爆発的に普及。Snapchatの機能を参考にしたとされる。",origin:"ストーリーズはその後FacebookやLINEにも波及。「映えより日常」を投稿する行動変容を生み出した。"},
+{genre:"SNS・カルチャー",difficulty:"簡単",q:"「#MeToo運動」がTwitterで世界中に拡散したのは？",answer:"平成",explain:"ハリウッドでのセクハラ告発を機にTwitterで爆発的拡散。日本でも告発が注目された。",origin:"「Me Too」は活動家タラナ・バークが使い始めた表現。SNSで社会運動の形が変わった例。"},
+{genre:"SNS・カルチャー",difficulty:"簡単",q:"「タイパ（タイムパフォーマンス）」が流行語になり倍速視聴が当たり前になったのは？",answer:"令和",explain:"コスパに続いてタイパ（時間対効果）という言葉が流行語候補に。動画の1.5〜2倍速視聴が若者に定着した。",origin:"情報過多・コンテンツ過多の時代における時間効率を重視する価値観の変化。映画・ドラマにも波及した。"},
+{genre:"SNS・カルチャー",difficulty:"簡単",q:"TwitterがXに改名されロゴが変わったのは？",answer:"令和",explain:"イーロン・マスクのTwitter買収後に社名・ロゴをXに変更。「さようなら青い鳥」がトレンド入りした。",origin:"マスクは以前からXという名称に思い入れがあり、自身が共同創業したPayPalの前身もX.comだった。"},
+{genre:"SNS・カルチャー",difficulty:"簡単",q:"「Clubhouse」が招待制音声SNSとして爆発的に流行したのは？",answer:"令和",explain:"招待制・iOS限定の音声チャットSNSが1月に日本でも爆発的流行。著名人が多く参加した。",origin:"「一過性の流行」の代名詞的存在に。ブームは数週間で急速に沈静化し、SNSバブルの象徴となった。"},
+{genre:"SNS・カルチャー",difficulty:"簡単",q:"「コスパ」が消費の合言葉として日常的に使われるようになったのは？",answer:"平成",explain:"食べログ・価格.comなどのレビューサイト文化と結びついて一般語として爆発的に広まった。",origin:"SNS普及後に口コミレビューと結びついて消費の「効率化」志向を象徴する言葉として定着した。"},
+{genre:"SNS・カルチャー",difficulty:"簡単",q:"「推し」が流行語大賞トップ10に入り完全に一般語になったのは？",answer:"令和",explain:"アイドル・アニメ・2.5次元・スポーツ選手など様々な分野で使われる「推し」が一般語に昇格した。",origin:"元々はAKB48ファン用語の「推しメン」が語源。広義化して人・物・場所何にでも使われるように。"},
+{genre:"SNS・カルチャー",difficulty:"簡単",q:"「TikTok売れ」という現象が生まれ紹介商品が即日完売する事態が多発したのは？",answer:"令和",explain:"TikTokの動画で紹介された本・音楽・食品が翌日には品切れになる現象が多発した。",origin:"口コミ→SNS拡散→購買という流れが超短期化。出版業界では「TikTok本」という新ジャンルも生まれた。"},
+{genre:"SNS・カルチャー",difficulty:"普通",q:"ミクシィ（mixi）が招待制SNSとして日本の若者に広まったのは？",answer:"平成",explain:"招待制でサービス開始。日記・コミュニティ機能で国内SNSの先駆けとなった。",origin:"Facebookより先に日本のSNS文化を形成した。後にスマホSNSへの移行で利用者が急減した。"},
+{genre:"SNS・カルチャー",difficulty:"普通",q:"「配信者（ライバー）」がスパチャで生計を立てる職業として認知されたのは？",answer:"令和",explain:"コロナ禍での巣ごもり需要とLive配信サービスの普及が重なり配信者人口が急増した。",origin:"「投げ銭」文化自体はニコ生時代からあるが、YouTubeスーパーチャットの登場で一般化・大規模化した。"},
+{genre:"SNS・カルチャー",difficulty:"普通",q:"「転売ヤー」という言葉が定着しコンサートチケット・ゲーム機の転売が社会問題になったのは？",answer:"令和",explain:"コロナ禍でのマスク・消毒液の転売から始まり、コンサートチケット・ゲーム機の転売問題が続いた。",origin:"チケット不正転売禁止法が平成末に成立。令和になっても転売問題は続き、各プラットフォームの対策が強化された。"},
+{genre:"SNS・カルチャー",difficulty:"普通",q:"「インフルエンサー」がフォロワー数で報酬が決まる職業として産業化したのは？",answer:"平成",explain:"Instagramの台頭とともにフォロワー数で報酬が決まる「インフルエンサーマーケティング」が産業化した。",origin:"元々は「影響を与える人」という意味の英語。SNS時代に特定の意味を持つ職業名として定着した。"},
+{genre:"SNS・カルチャー",difficulty:"普通",q:"「映え」文化が食のトレンドを変えカラフルな食べ物が続々登場したのは？",answer:"平成",explain:"Instagramの普及とともに「フォトジェニック」な食べ物への需要が高まり、飲食業界全体に波及した。",origin:"クロワッサンタイヤキ・レインボーフード・タピオカなど視覚的インパクトを優先した食べ物が流行した。"},
+{genre:"SNS・カルチャー",difficulty:"普通",q:"「Threads」「Bluesky」などTwitter対抗SNSが続々登場しSNS分散化が起きたのは？",answer:"令和",explain:"X（旧Twitter）の迷走を受け、代替SNSへの移行議論が活発になった。",origin:"Threadsはメタ社が開始した即日数千万ユーザーを集めたサービス。分散型のBlueskyも注目を浴びた。"},
+{genre:"SNS・カルチャー",difficulty:"普通",q:"「YOASOBI」「ずとまよ」などネット発アーティストがストリーミングだけで大ヒットしたのは？",answer:"令和",explain:"CDを出さずにストリーミングとSNSだけで大ヒットを達成するアーティストが続々と登場した。",origin:"ボカロ・ニコ動文化が育てた作曲家・歌い手がSNS時代に花開いた令和の音楽シーン変革の象徴。"},
+{genre:"SNS・カルチャー",difficulty:"普通",q:"「ライブコマース」が中国発トレンドとして日本にも広まったのは？",answer:"令和",explain:"TikTok・Instagram・YouTubeでのライブ配信販売が日本でも展開され、EC業界に新風をもたらした。",origin:"中国のTaobao Liveなどが先行。日本でもインフルエンサーや芸能人が参加し市場が形成された。"},
+{genre:"SNS・カルチャー",difficulty:"難しい",q:"「はてなブックマーク」が「ホッテントリ」として情報拡散の主要経路になったのは？",answer:"平成",explain:"URLにコメントをつけてブックマークを共有するはてブがブロガー・ネットウォッチャーに広まった。",origin:"Twitterリツイート文化以前の情報拡散の主要経路として機能していた。"},
+{genre:"SNS・カルチャー",difficulty:"難しい",q:"「前略プロフィール」（プロフ）がガラケー世代のSNS代わりになったのは？",answer:"平成",explain:"自己紹介ページを作れる「プロフ」サービスが中高生の間で爆発的に普及した。",origin:"SNS以前の自己開示ツール。友達の「プロフURL」を交換することがコミュニケーションの起点だった時代がある。"},
+{genre:"SNS・カルチャー",difficulty:"難しい",q:"「GREE」「モバゲー」がガラケー向けSNSとして数千万ユーザーを抱えたのは？",answer:"平成",explain:"スマホ以前の携帯電話（ガラケー）向けSNS・ゲームプラットフォームが日本独自に発展した。",origin:"「コンプガチャ」問題でガラケーゲーム文化が規制され、スマホシフトも相まって急速に衰退した。"},
+{genre:"SNS・カルチャー",difficulty:"難しい",q:"「アメーバピグ」がアバターSNSとして小中学生に大流行したのは？",answer:"平成",explain:"サイバーエージェントが運営するアバターSNS。仮想空間でアバターを動かしてコミュニケーションするスタイルが新鮮だった。",origin:"現在のメタバース・VRChat的体験の原型といえる存在。スマホシフト後に急速に廃れた。"},
+{genre:"SNS・カルチャー",difficulty:"難しい",q:"「バイトテロ」という言葉が生まれ飲食店アルバイトの不適切投稿が社会問題になったのは？",answer:"平成",explain:"コンビニ・飲食店スタッフの不衛生な行為をSNSに投稿する事件が多発し、損害賠償問題にも発展した。",origin:"「テロ」という強い表現をSNS炎上に使った造語。企業の採用・研修体制の見直しを促すきっかけになった。"},
+{genre:"SNS・カルチャー",difficulty:"難しい",q:"「Mastodon」が分散型SNSとして日本で一時ブームになったのは？",answer:"平成",explain:"中央集権的なTwitterに代わる分散型SNSとしてMastodonが登場し、日本でも一時期話題になった。",origin:"令和のBluesky・ActivityPub系SNS普及の先駆け。「pawoo」など日本独自のインスタンスも多数立ち上がった。"},
+{genre:"SNS・カルチャー",difficulty:"難しい",q:"「メンヘラ」が2ch発でネット上に定着したのは？",answer:"平成",explain:"「メンタルヘルス板」（2ちゃんねる）の住人を指した言葉が一般化。現在は「地雷系」ファッションとも結びついている。",origin:"元々は2ちゃんねるの板名から派生した言葉。精神疾患当事者への差別的使用が問題視されつつも定着した。"},
+{genre:"SNS・カルチャー",difficulty:"難しい",q:"「凸る」がネット上の突撃・攻撃を意味するスラングになったのは？",answer:"平成",explain:"ネット掲示板・ゲーム文化から生まれた「突撃する」の意。ニコ生では放送者に電話凸することを指した。",origin:"「凸」という文字の形（前に飛び出している）が語源という説が有力。"},
+{genre:"SNS・カルチャー",difficulty:"難しい",q:"「デジタルタトゥー」という言葉が生まれ過去の投稿が就職に影響する問題が認識されたのは？",answer:"平成",explain:"SNSに投稿した過去の内容が永続的に残り、将来の採用選考や社会的評価に影響する問題が広まった。",origin:"タトゥー（刺青）のように消せないという比喩から生まれた造語。情報リテラシー教育の文脈で多用された。"},
+{genre:"SNS・カルチャー",difficulty:"難しい",q:"「#○○チャレンジ」の元祖・アイスバケツチャレンジが世界的に広まったのは？",answer:"平成",explain:"ALS啓発のためのアイスバケツチャレンジが世界中に拡散し、チェーン型SNSキャンペーンのフォーマットが確立した。",origin:"氷水を頭からかぶる行為とSNS拡散を組み合わせた啓発運動。その後様々な「チャレンジ」文化の原型となった。"},
+{genre:"SNS・カルチャー",difficulty:"難しい",q:"「ニコニコ超会議」がネット文化をリアルに再現するイベントとして始まったのは？",answer:"平成",explain:"ニコニコ動画の文化をそのままリアルに再現するというコンセプトで幕張メッセで開催された大規模イベント。",origin:"「ネットとリアルの融合」を体現したイベントとして注目を集め、令和も継続している。"},
+{genre:"SNS・カルチャー",difficulty:"難しい",q:"「歌い手」出身アーティストが紅白歌合戦に出場するようになったのは？",answer:"令和",explain:"ニコニコ動画の「歌ってみた」から始まったキャリアを持つアーティストが音楽シーンの主流に入ってきた。",origin:"YOASOBI・ずっと真夜中でいいのに。など「ネット発」のアーティストが紅白常連になった令和の現象。"},
+{genre:"SNS・カルチャー",difficulty:"難しい",q:"「Web3.0」がブロックチェーン・NFT・メタバースを総称する概念として流行したのは？",answer:"令和",explain:"中央集権的なGAFAに対抗する分散型インターネットの概念として「Web3」が注目された。",origin:"Web1.0→Web2.0→Web3.0という区分で語られた。実態への批判も多い。"},
+{genre:"SNS・カルチャー",difficulty:"難しい",q:"「VTuberとリスナーの距離感」「ガチ恋問題」がSNSで定期的に議論されるようになったのは？",answer:"令和",explain:"「ガチ恋」問題・ファンとの境界線・炎上リスクなどVTuber文化成熟に伴う人間関係の問題がSNSで議論された。",origin:"新しいエンタメ形式が抱える倫理的・感情的問題として、令和のオタク文化論の中心テーマのひとつになっている。"}
+];
+
+// ===== ロジック =====
+let pool=[],currentIdx=0,score={correct:0,total:0},answered=false,selectedGenre='all';
+function shuffle(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
+function buildPool(){const src=selectedGenre==='all'?ALL_Q:ALL_Q.filter(q=>q.genre===selectedGenre);pool=shuffle(src);currentIdx=0;}
+function selectGenre(el){document.querySelectorAll('.genre-tag').forEach(t=>t.classList.remove('on'));el.classList.add('on');selectedGenre=el.dataset.g;score={correct:0,total:0};buildPool();renderQ();}
+function renderQ(){
+  document.getElementById('finish-screen').classList.remove('show');
+  document.getElementById('quiz-card').style.display='block';
+  document.getElementById('score-chip').textContent='✓ '+score.correct+' / '+score.total+' 問';
+  if(currentIdx>=pool.length){showFinish();return;}
+  const q=pool[currentIdx];
+  document.getElementById('remain-chip').textContent='残り '+(pool.length-currentIdx)+' 問';
+  document.getElementById('prog').style.width=(currentIdx/pool.length*100)+'%';
+  document.getElementById('q-genre').textContent=q.genre;
+  document.getElementById('q-text').textContent=q.q;
+  document.getElementById('explain-box').classList.remove('show');
+  document.getElementById('next-btn').classList.remove('show');
+  const bh=document.getElementById('btn-h'),br=document.getElementById('btn-r');
+  bh.disabled=false;br.disabled=false;
+  bh.className='choice-btn heisei';br.className='choice-btn reiwa';
+  const d=q.difficulty||'普通',badge=document.getElementById('diff-badge');
+  badge.textContent=d;badge.className='diff-badge '+(d==='簡単'?'easy':d==='難しい'?'hard':'normal');
+  answered=false;
+}
+function answer(era){
+  if(answered)return;answered=true;score.total++;
+  const q=pool[currentIdx],correct=era===q.answer;
+  if(correct)score.correct++;
+  const bh=document.getElementById('btn-h'),br=document.getElementById('btn-r');
+  bh.disabled=true;br.disabled=true;
+  if(era==='平成'){bh.classList.add(correct?'correct':'wrong');if(!correct)br.classList.add('reveal');}
+  else{br.classList.add(correct?'correct':'wrong');if(!correct)bh.classList.add('reveal');}
+  document.getElementById('explain-year').textContent=(correct?'✓ 正解！  ':'✗ 不正解…  正解は ')+q.answer;
+  document.getElementById('explain-text').textContent=q.explain;
+  document.getElementById('explain-origin').textContent=q.origin;
+  document.getElementById('explain-box').classList.add('show');
+  document.getElementById('next-btn').classList.add('show');
+  document.getElementById('score-chip').textContent='✓ '+score.correct+' / '+score.total+' 問';
+}
+function nextQ(){currentIdx++;renderQ();}
+function showFinish(){
+  document.getElementById('quiz-card').style.display='none';
+  document.getElementById('prog').style.width='100%';
+  document.getElementById('remain-chip').textContent='全問終了！';
+  document.getElementById('finish-screen').classList.add('show');
+  document.getElementById('finish-score').textContent=score.correct+' / '+score.total+' 正解';
+  const r=score.total>0?score.correct/score.total:0;
+  document.getElementById('finish-msg').textContent=r>=0.9?'完璧！ネット・カルチャーの達人ですね！':r>=0.7?'なかなか！あと少しで満点です':r>=0.5?'惜しい！もう一度チャレンジを':'平成と令和、意外と紛らわしいですよね。再挑戦！';
+}
+function resetQuiz(){score={correct:0,total:0};buildPool();renderQ();}
+buildPool();renderQ();
+</script>
+</body>
+</html>
